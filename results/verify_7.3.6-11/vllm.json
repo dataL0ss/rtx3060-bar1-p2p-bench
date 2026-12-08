@@ -1,0 +1,44 @@
+{
+  "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+  "tensor_parallel_size": 2,
+  "nccl_p2p_level": "SYS",
+  "load_s": 105.60076247400002,
+  "cases": [
+    {
+      "name": "c1_p512_g256",
+      "batch": 1,
+      "prompt_tokens": 512,
+      "output_tokens": 256,
+      "wall_s": 4.096032322999974,
+      "output_tok_s": 62.49950679405359,
+      "total_tok_s": 187.49852038216076
+    },
+    {
+      "name": "c1_p512_g256_run2",
+      "batch": 1,
+      "prompt_tokens": 512,
+      "output_tokens": 256,
+      "wall_s": 4.0975899200000185,
+      "output_tok_s": 62.475749159398276,
+      "total_tok_s": 187.42724747819483
+    },
+    {
+      "name": "c8_p512_g256",
+      "batch": 8,
+      "prompt_tokens": 4096,
+      "output_tokens": 2048,
+      "wall_s": 5.694746157999987,
+      "output_tok_s": 359.62972592254476,
+      "total_tok_s": 1078.8891777676342
+    },
+    {
+      "name": "c4_p2048_g64",
+      "batch": 4,
+      "prompt_tokens": 8192,
+      "output_tokens": 256,
+      "wall_s": 2.5046402469999975,
+      "output_tok_s": 102.21028760782356,
+      "total_tok_s": 3372.9394910581777
+    }
+  ]
+}
