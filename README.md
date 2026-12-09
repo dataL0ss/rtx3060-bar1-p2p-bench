@@ -66,14 +66,17 @@ Empirical A/B study of unlocking NVIDIA's dormant **PCIe BAR1 Peer-to-Peer (P2P)
 │   ├── after/                    # Patched BAR1-P2P 620.73.04 raw JSONs (i7-7820X, x8+x16)
 │   ├── verify_7.3.6-11/          # Post-kernel-update reproduction raw JSONs (Linux 7.3.6-11)
 │   ├── i9-7900x-x16x16/          # 44-lane i9-7900X (x16+x16) BAR1-P2P + GPU 0 PCIe JSONs
+│   ├── triple-3060-headless/     # 3× RTX 3060 (x16/x16/x8) headless TP=2 + Qwen3-30B-A3B PP=3/EAGLE-3 JSONs
 │   ├── nvdriver_ga106/           # Bare-metal nvdriver vs stock 620.73.04 GPU 0 JSONs + R620 patch
 │   └── comparison.md             # Full side-by-side tables
 └── reports/
     ├── x16-x16-i9-7900x.md       # Follow-up: 28-lane (x8+x16) vs 44-lane (x16+x16) scaling
+    ├── triple-3060-x16-x16-x8.md # Triple RTX 3060 (x16/x16/x8) 3×3 P2P, headless TP=2 & PP=3 study
     └── nvdriver-ga106-r620.md    # Companion bare-metal nvdriver (nvidia_rs.ko) GA106 report
 ```
 
 ### Companion Reports & Reproductions
+- **Triple RTX 3060 (`x16 / x16 / x8`, 36 GiB VRAM):** Adding a 3rd RTX 3060 as dedicated Wayland display (`boot_vga=1`) unlocks a full **3×3 `OK` BAR1-P2P matrix**, nudges headless `x16+x16` GPUs `0,1` to new highs (**`9.45 GB/s`** NCCL BusBW, **`384.7 tok/s`** vLLM `c=8` `+19.5%`, **`3,631.0 tok/s`** prefill `+15.8%`), and compares `Qwen3-30B-A3B` headless `TP=2` (`121.5 tok/s` @ 64K / `131.9–147.0 tok/s` EAGLE-3 @ 32K) vs 3-card `PP=3` (`66.6K` unquantized FP16 KV @ 64K) — see [`reports/triple-3060-x16-x16-x8.md`](reports/triple-3060-x16-x16-x8.md).
 - **44-Lane CPU Upgrade (`i7-7820X x8+x16` → `i9-7900X x16+x16`):** Upgrading to a 44-lane CPU put both RTX 3060s on full PCIe 3.0 x16 links, raising direct P2P to **`10.25 GB/s` symmetric** (hitting the Skylake-X IIO mesh ceiling), NCCL 256 MiB BusBW to **`9.25 GB/s`** (`2.25×` over stock), vLLM `c=8` to **`383.1 tok/s` (`+19.0%`)**, and prefill to **`3,622.4 tok/s` (`+15.5%`)** — see [`reports/x16-x16-i9-7900x.md`](reports/x16-x16-i9-7900x.md).
 - **Linux `7.3.6-11` kernel-upgrade verification:** Re-ran CUDA P2P (`6.59 GB/s` 0→1, `5.80 GB/s` bidir), NCCL 2.30.7 (`34.5 µs` @ 16 KiB, `5.08 GB/s` @ 256 MiB), and vLLM TP=2 (`62.50` c1, `359.63` c8, `3,372.94` total tok/s — within 0.03% of the original run). Raw data in [`results/verify_7.3.6-11/`](results/verify_7.3.6-11/).
 - **Bare-metal [`nvdriver/nvdriver`](https://github.com/nvdriver/nvdriver) (`nvidia_rs.ko`) on GA106:** Full 8/8 CUDA smoke pass and **1.00× performance parity** vs stock `620.73.04` on isolated GPU 0 (`0000:17:00.0`), plus two R620 userspace bugs identified and patched — see [`reports/nvdriver-ga106-r620.md`](reports/nvdriver-ga106-r620.md).

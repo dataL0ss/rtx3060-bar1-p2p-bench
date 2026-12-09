@@ -1,0 +1,93 @@
+{
+  "hardware": {
+    "cpu": "Intel Core i9-7900X (10C/20T, 44 PCIe 3.0 lanes)",
+    "ram_gib": 125,
+    "motherboard": "ASUS TUF X299 MARK 1",
+    "gpus": [
+      {"index": 0, "bdf": "0000:17:00.0", "link": "PCIe 3.0 x16", "bar1_gib": 16, "role": "headless"},
+      {"index": 1, "bdf": "0000:65:00.0", "link": "PCIe 3.0 x16", "bar1_gib": 16, "role": "headless"},
+      {"index": 2, "bdf": "0000:b3:00.0", "link": "PCIe 3.0 x8",  "bar1_gib": 16, "role": "wayland_display_boot_vga"}
+    ],
+    "p2p_matrix_128m_gbps": {
+      "0_to_1": 10.24, "1_to_0": 10.24,
+      "0_to_2": 5.19,  "2_to_0": 6.59,
+      "1_to_2": 5.17,  "2_to_1": 6.59
+    }
+  },
+  "model": "cyankiwi/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit",
+  "speculator": "lmsys/SGLang-EAGLE3-Qwen3-30B-A3B-Instruct-2507-SpecForge-Nex",
+  "vllm_version": "0.34.0",
+  "modes": [
+    {
+      "name": "tp2_headless_int4_64k",
+      "gpus": "0,1",
+      "parallelism": "TP=2",
+      "attn_backend": "TRITON_ATTN",
+      "kv_cache_dtype": "int4_per_token_head",
+      "max_model_len": 65536,
+      "kv_cache_memory_bytes_per_gpu": 1800000000,
+      "load_s": 84.35,
+      "c1_median_tok_s": 121.54,
+      "c1_all_tok_s": [121.29, 121.54, 121.61],
+      "c4_agg_tok_s": 255.97,
+      "needle_prompt_tokens": 7526,
+      "needle_wall_s": 4.53,
+      "needle_hits": "3/3"
+    },
+    {
+      "name": "tp2_headless_eagle3_k3_fp16_32k",
+      "gpus": "0,1",
+      "parallelism": "TP=2",
+      "attn_backend": "FLASH_ATTN",
+      "kv_cache_dtype": "auto",
+      "speculative_method": "eagle3",
+      "num_speculative_tokens": 3,
+      "max_model_len": 32768,
+      "kv_cache_tokens": 36864,
+      "kv_cache_memory_bytes_per_gpu": 1850000000,
+      "load_s": 30.74,
+      "c1_median_tok_s": 131.88,
+      "c1_all_tok_s": [129.19, 131.88, 146.96],
+      "c4_agg_tok_s": 270.22,
+      "needle_prompt_tokens": 7526,
+      "needle_wall_s": 4.21,
+      "needle_hits": "3/3"
+    },
+    {
+      "name": "tp2_headless_eagle3_k3_int4_64k",
+      "gpus": "0,1",
+      "parallelism": "TP=2",
+      "attn_backend": "TRITON_ATTN",
+      "kv_cache_dtype": "int4_per_token_head",
+      "speculative_method": "eagle3",
+      "num_speculative_tokens": 3,
+      "max_model_len": 65536,
+      "kv_cache_tokens": 105024,
+      "kv_cache_memory_bytes_per_gpu": 1400000000,
+      "load_s": 77.61,
+      "c1_median_tok_s": 110.47,
+      "c1_all_tok_s": [106.96, 110.47, 125.57],
+      "c4_agg_tok_s": 254.23,
+      "needle_prompt_tokens": 7526,
+      "needle_wall_s": 5.76,
+      "needle_hits": "3/3"
+    },
+    {
+      "name": "pp3_36gb_fp16_64k",
+      "gpus": "0,1,2",
+      "parallelism": "PP=3",
+      "attn_backend": "FLASH_ATTN",
+      "kv_cache_dtype": "auto",
+      "max_model_len": 65536,
+      "kv_cache_tokens": 66560,
+      "gpu_memory_utilization": 0.82,
+      "load_s": 40.6,
+      "c1_median_tok_s": 102.61,
+      "c1_all_tok_s": [102.69, 102.61, 102.49],
+      "c4_agg_tok_s": 256.65,
+      "needle_prompt_tokens": 7526,
+      "needle_wall_s": 3.71,
+      "needle_hits": "3/3"
+    }
+  ]
+}
