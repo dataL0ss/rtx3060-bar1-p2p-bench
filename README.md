@@ -13,17 +13,18 @@ Empirical A/B study of unlocking NVIDIA's dormant **PCIe BAR1 Peer-to-Peer (P2P)
 - NCCL (`NCCL_P2P_LEVEL=SYS`): host `SHM` → **`via P2P/CUMEM`**
 - vLLM `TP=2` all-reduce backend: `['PYNCCL']` → **`['CUSTOM', 'PYNCCL']`**
 
-| Benchmark | Stock (No P2P) | Patched (BAR1 P2P) | Gain |
-|---|---:|---:|---:|
-| Direct copy `GPU0 → GPU1` (128 MiB) | 4.06 GB/s | **6.59 GB/s** | **1.62×** |
-| Direct copy `GPU1 → GPU0` (128 MiB) | 3.95 GB/s | **5.20 GB/s** | **1.31×** |
-| Simultaneous bidirectional `0 ↔ 1` (128 MiB × 2) | 4.02 GB/s | **5.80 GB/s** | **1.44×** |
-| NCCL FP16 `AllReduce` 64 KiB latency | 51.3 µs | **34.6 µs** | **1.48× faster** |
-| NCCL FP16 `AllReduce` 256 MiB BusBW | 4.11 GB/s | **5.01 GB/s** | **1.22×** |
-| vLLM `TP=2` `Qwen2.5-14B-Instruct-AWQ` — `c=1` (512→256) | 59.7 tok/s | **62.5 tok/s** | **+4.7%** |
-| vLLM `TP=2` `Qwen2.5-14B-Instruct-AWQ` — `c=8` (512→256) | 321.9 tok/s | **359.4 tok/s** | **+11.7%** |
-| vLLM `TP=2` `Qwen2.5-14B-Instruct-AWQ` — `c=4` (2048→64, total) | 3,136.8 tok/s | **3,372.2 tok/s** | **+7.5%** |
+| Benchmark | Stock No-P2P (`7820X`, `x8+x16`) | BAR1-P2P (`7820X`, `x8+x16`) | BAR1-P2P (`7900X`, `x16+x16`) | Total Gain vs Stock |
+|---|---:|---:|---:|---:|
+| Direct copy `GPU0 → GPU1` (128 MiB) | 4.06 GB/s | 6.59 GB/s | **10.23 GB/s** | **2.52×** |
+| Direct copy `GPU1 → GPU0` (128 MiB) | 3.95 GB/s | 5.20 GB/s | **10.24 GB/s** | **2.59×** |
+| Simultaneous bidirectional `0 ↔ 1` (128 MiB × 2) | 4.02 GB/s | 5.80 GB/s | **10.24 GB/s** | **2.55×** |
+| NCCL FP16 `AllReduce` 64 KiB latency | 51.3 µs | 34.6 µs | **33.2 µs** | **1.55× faster** |
+| NCCL FP16 `AllReduce` 256 MiB BusBW | 4.11 GB/s | 5.01 GB/s | **9.25 GB/s** | **2.25×** |
+| vLLM `TP=2` `Qwen2.5-14B-Instruct-AWQ` — `c=1` (512→256) | 59.7 tok/s | 62.5 tok/s | **63.1 tok/s** | **+5.6%** |
+| vLLM `TP=2` `Qwen2.5-14B-Instruct-AWQ` — `c=8` (512→256) | 321.9 tok/s | 359.4 tok/s | **383.1 tok/s** | **+19.0%** |
+| vLLM `TP=2` `Qwen2.5-14B-Instruct-AWQ` — `c=4` (2048→64, total) | 3,136.8 tok/s | 3,372.2 tok/s | **3,622.4 tok/s** | **+15.5%** |
 
+![PCIe Lane Scaling: x8+x16 vs x16+x16](paper/figures/fig4_x8_vs_x16_scaling.png)
 ![Direct GPU-to-GPU Copy Bandwidth](paper/figures/fig1_p2p_bandwidth.png)
 ![NCCL AllReduce](paper/figures/fig2_nccl_allreduce.png)
 ![vLLM TP=2 Throughput](paper/figures/fig3_vllm_tp2.png)
@@ -61,16 +62,19 @@ Empirical A/B study of unlocking NVIDIA's dormant **PCIe BAR1 Peer-to-Peer (P2P)
 │   ├── install_patched_modules.sh
 │   └── revert_stock_modules.sh
 ├── results/
-│   ├── before/                   # Stock 620.73.04 raw JSONs
-│   ├── after/                    # Patched BAR1-P2P 620.73.04 raw JSONs (Linux 7.3.6-10)
+│   ├── before/                   # Stock 620.73.04 raw JSONs (i7-7820X, x8+x16)
+│   ├── after/                    # Patched BAR1-P2P 620.73.04 raw JSONs (i7-7820X, x8+x16)
 │   ├── verify_7.3.6-11/          # Post-kernel-update reproduction raw JSONs (Linux 7.3.6-11)
+│   ├── i9-7900x-x16x16/          # 44-lane i9-7900X (x16+x16) BAR1-P2P + GPU 0 PCIe JSONs
 │   ├── nvdriver_ga106/           # Bare-metal nvdriver vs stock 620.73.04 GPU 0 JSONs + R620 patch
 │   └── comparison.md             # Full side-by-side tables
 └── reports/
+    ├── x16-x16-i9-7900x.md       # Follow-up: 28-lane (x8+x16) vs 44-lane (x16+x16) scaling
     └── nvdriver-ga106-r620.md    # Companion bare-metal nvdriver (nvidia_rs.ko) GA106 report
 ```
 
 ### Companion Reports & Reproductions
+- **44-Lane CPU Upgrade (`i7-7820X x8+x16` → `i9-7900X x16+x16`):** Upgrading to a 44-lane CPU put both RTX 3060s on full PCIe 3.0 x16 links, raising direct P2P to **`10.25 GB/s` symmetric** (hitting the Skylake-X IIO mesh ceiling), NCCL 256 MiB BusBW to **`9.25 GB/s`** (`2.25×` over stock), vLLM `c=8` to **`383.1 tok/s` (`+19.0%`)**, and prefill to **`3,622.4 tok/s` (`+15.5%`)** — see [`reports/x16-x16-i9-7900x.md`](reports/x16-x16-i9-7900x.md).
 - **Linux `7.3.6-11` kernel-upgrade verification:** Re-ran CUDA P2P (`6.59 GB/s` 0→1, `5.80 GB/s` bidir), NCCL 2.30.7 (`34.5 µs` @ 16 KiB, `5.08 GB/s` @ 256 MiB), and vLLM TP=2 (`62.50` c1, `359.63` c8, `3,372.94` total tok/s — within 0.03% of the original run). Raw data in [`results/verify_7.3.6-11/`](results/verify_7.3.6-11/).
 - **Bare-metal [`nvdriver/nvdriver`](https://github.com/nvdriver/nvdriver) (`nvidia_rs.ko`) on GA106:** Full 8/8 CUDA smoke pass and **1.00× performance parity** vs stock `620.73.04` on isolated GPU 0 (`0000:17:00.0`), plus two R620 userspace bugs identified and patched — see [`reports/nvdriver-ga106-r620.md`](reports/nvdriver-ga106-r620.md).
 

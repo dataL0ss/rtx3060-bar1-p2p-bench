@@ -177,4 +177,86 @@ for ext in ("png", "pdf"):
     fig.savefig(os.path.join(OUT, f"fig3_vllm_tp2.{ext}"), bbox_inches="tight")
 plt.close(fig)
 
+# Figure 4: 28-lane (i7-7820X, x8+x16) vs 44-lane (i9-7900X, x16+x16) Scaling
+p16_path = os.path.join(BASE, "results/i9-7900x-x16x16/p2p.json")
+if os.path.exists(p16_path):
+    xp = load("results/i9-7900x-x16x16/p2p.json")
+    xn = load("results/i9-7900x-x16x16/nccl.json")
+    xv = load("results/i9-7900x-x16x16/vllm.json")
+
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4.0), gridspec_kw={"width_ratios": [1.55, 1.0, 1.0]})
+
+    # Panel (a): Inter-GPU bandwidth (GB/s)
+    ax = axes[0]
+    cats = ["0→1\n128M", "1→0\n128M", "Bidir\n128M×2", "NCCL\n256M"]
+    s_bw = [
+        bp["unidir_0_to_1"][4]["gbps"],
+        bp["unidir_1_to_0"][4]["gbps"],
+        bp["bidir"][1]["agg_gbps"],
+        bn["results"][-1]["bus_bw_gbps"],
+    ]
+    a_bw = [
+        ap["unidir_0_to_1"][4]["gbps"],
+        ap["unidir_1_to_0"][4]["gbps"],
+        ap["bidir"][1]["agg_gbps"],
+        an["results"][-1]["bus_bw_gbps"],
+    ]
+    x_bw = [
+        xp["unidir_0_to_1"][4]["gbps"],
+        xp["unidir_1_to_0"][4]["gbps"],
+        xp["bidir"][1]["agg_gbps"],
+        xn["results"][-1]["bus_bw_gbps"],
+    ]
+    xi = np.arange(len(cats))
+    bw_w = 0.26
+    ax.bar(xi - bw_w, s_bw, bw_w, color=C_STOCK, label="Stock (7820X, x8+x16)")
+    ax.bar(xi,        a_bw, bw_w, color=C_P2P,   label="BAR1 P2P (7820X, x8+x16)")
+    ax.bar(xi + bw_w, x_bw, bw_w, color=C_P2P2,  label="BAR1 P2P (7900X, x16+x16)")
+    for i, (sv, av_, xv_) in enumerate(zip(s_bw, a_bw, x_bw)):
+        ax.text(xi[i] - bw_w, sv + 0.18, f"{sv:.1f}", ha="center", va="bottom", fontsize=7.5, color="#334155")
+        ax.text(xi[i],        av_ + 0.18, f"{av_:.1f}", ha="center", va="bottom", fontsize=7.5, color=C_P2P)
+        ax.text(xi[i] + bw_w, xv_ + 0.18, f"{xv_:.1f}\n({xv_/sv:.2f}×)", ha="center", va="bottom",
+                fontsize=7.5, fontweight="bold", color=C_P2P2)
+    ax.set_xticks(xi)
+    ax.set_xticklabels(cats, fontsize=8.8)
+    ax.set_ylabel("Bandwidth (GB/s)")
+    ax.set_title("(a) Inter-GPU P2P & NCCL Bandwidth")
+    ax.set_ylim(0, 14.8)
+    ax.legend(loc="upper center", ncol=2, fontsize=7.4, columnspacing=0.9, handlelength=1.4)
+
+    # Panel (b): vLLM Batched Decode c=8
+    ax = axes[1]
+    x_c8 = xv["cases"][2]["output_tok_s"]
+    vals_c8 = [b_c8, a_c8, x_c8]
+    ax.bar([0, 1, 2], vals_c8, width=0.58, color=[C_STOCK, C_P2P, C_P2P2])
+    ax.set_xticks([0, 1, 2])
+    ax.set_xticklabels(["Stock\nx8+x16", "P2P\nx8+x16", "P2P\nx16+x16"], fontsize=8.5)
+    ax.set_ylabel("Output tok/s")
+    ax.set_title("(b) vLLM Batched Decode (c=8)")
+    ax.set_ylim(0, 460)
+    ax.text(0, b_c8 + 8, f"{b_c8:.1f}", ha="center", va="bottom", fontsize=8.5, color="#334155")
+    ax.text(1, a_c8 + 8, f"{a_c8:.1f}\n(+{(a_c8/b_c8-1)*100:.1f}%)", ha="center", va="bottom", fontsize=8.5, color=C_P2P)
+    ax.text(2, x_c8 + 8, f"{x_c8:.1f}\n(+{(x_c8/b_c8-1)*100:.1f}%)", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=C_P2P2)
+
+    # Panel (c): vLLM Prefill c=4
+    ax = axes[2]
+    x_c4 = xv["cases"][3]["total_tok_s"]
+    vals_c4 = [b_c4, a_c4, x_c4]
+    ax.bar([0, 1, 2], vals_c4, width=0.58, color=[C_STOCK, C_P2P, C_P2P2])
+    ax.set_xticks([0, 1, 2])
+    ax.set_xticklabels(["Stock\nx8+x16", "P2P\nx8+x16", "P2P\nx16+x16"], fontsize=8.5)
+    ax.set_ylabel("Total tok/s")
+    ax.set_title("(c) vLLM Prefill (c=4, 2K→64)")
+    ax.set_ylim(0, 4350)
+    ax.text(0, b_c4 + 75, f"{b_c4:,.0f}", ha="center", va="bottom", fontsize=8.5, color="#334155")
+    ax.text(1, a_c4 + 75, f"{a_c4:,.0f}\n(+{(a_c4/b_c4-1)*100:.1f}%)", ha="center", va="bottom", fontsize=8.5, color=C_P2P)
+    ax.text(2, x_c4 + 75, f"{x_c4:,.0f}\n(+{(x_c4/b_c4-1)*100:.1f}%)", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=C_P2P2)
+
+    fig.suptitle("PCIe Lane Scaling: 28-Lane i7-7820X (x8+x16) vs. 44-Lane i9-7900X (x16+x16) on 2× RTX 3060 12GB",
+                 fontsize=11, fontweight="bold", y=1.02)
+    fig.tight_layout()
+    for ext in ("png", "pdf"):
+        fig.savefig(os.path.join(OUT, f"fig4_x8_vs_x16_scaling.{ext}"), bbox_inches="tight")
+    plt.close(fig)
+
 print("Generated all figures in", OUT)
