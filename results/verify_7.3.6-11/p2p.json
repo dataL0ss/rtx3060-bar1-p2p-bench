@@ -1,0 +1,88 @@
+{
+  "gpu0": "NVIDIA GeForce RTX 3060",
+  "gpu1": "NVIDIA GeForce RTX 3060",
+  "can_access_peer_0_1": true,
+  "can_access_peer_1_0": true,
+  "topo_p2p_r": "\u001b[4mGPU0\tGPU1\t\u001b[0m\n GPU0\tX\tOK\t\n GPU1\tOK\tX\t\n\nLegend:\n\n  X    = Self\n  OK   = Status Ok\n  CNS  = Chipset not supported\n  GNS  = GPU not supported\n  TNS  = Topology not supported\n  NS   = Not supported\n  DR   = Disabled by regkey\n  U    = Unknown",
+  "unidir_0_to_1": [
+    {
+      "bytes": 4096,
+      "latency_us": 12.006399631500244,
+      "gbps": 0.34115139639810493
+    },
+    {
+      "bytes": 65536,
+      "latency_us": 23.573598861694336,
+      "gbps": 2.780059183347351
+    },
+    {
+      "bytes": 1048576,
+      "latency_us": 172.74608612060547,
+      "gbps": 6.070042011070051
+    },
+    {
+      "bytes": 16777216,
+      "latency_us": 2558.0557250976562,
+      "gbps": 6.558581126828077
+    },
+    {
+      "bytes": 134217728,
+      "latency_us": 20378.5791015625,
+      "gbps": 6.586216209240468
+    },
+    {
+      "bytes": 536870912,
+      "latency_us": 81463.51928710938,
+      "gbps": 6.590323088152581
+    }
+  ],
+  "unidir_1_to_0": [
+    {
+      "bytes": 4096,
+      "latency_us": 10.616480112075806,
+      "gbps": 0.3858152567291083
+    },
+    {
+      "bytes": 65536,
+      "latency_us": 27.172958850860596,
+      "gbps": 2.411809488973793
+    },
+    {
+      "bytes": 1048576,
+      "latency_us": 213.8916778564453,
+      "gbps": 4.90236932314757
+    },
+    {
+      "bytes": 16777216,
+      "latency_us": 3237.921142578125,
+      "gbps": 5.181477639891348
+    },
+    {
+      "bytes": 134217728,
+      "latency_us": 25812.07763671875,
+      "gbps": 5.199803359070551
+    },
+    {
+      "bytes": 536870912,
+      "latency_us": 103234.89990234375,
+      "gbps": 5.200478835237495
+    }
+  ],
+  "bidir": [
+    {
+      "bytes_each_way": 16777216,
+      "latency_us": 5801.692333333127,
+      "agg_gbps": 5.783559360294906
+    },
+    {
+      "bytes_each_way": 134217728,
+      "latency_us": 46341.59409999986,
+      "agg_gbps": 5.792538241579411
+    },
+    {
+      "bytes_each_way": 268435456,
+      "latency_us": 92499.87033333299,
+      "agg_gbps": 5.804017995542365
+    }
+  ]
+}

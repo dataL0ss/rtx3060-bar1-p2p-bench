@@ -1,0 +1,164 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{tabularx}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=teal,
+  citecolor=teal,
+  urlcolor=teal
+}
+
+\title{\textbf{Unlocking PCIe BAR1 Peer-to-Peer Communication on Consumer Dual-RTX 3060 Hardware: Kernel Analysis and Empirical Tensor-Parallel LLM Serving Evaluation}}
+\author{Empirical Systems Study \\ \small Dual NVIDIA GeForce RTX 3060 12\,GB (GA106) $\cdot$ Intel Core i7-7820X (X299) $\cdot$ Linux 7.3.6}
+\date{December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Modern NVIDIA Linux drivers ship a complete PCIe Base Address Register 1 (BAR1) peer-to-peer (P2P) transport inside the open GPU kernel modules, yet artificially disable it on consumer GeForce SKUs and non-allowlisted host chipsets. On multi-GPU consumer workstations running tensor-parallel large language model (LLM) inference, this software lock forces inter-GPU transfers through host RAM staging and disables low-latency collective transports such as NCCL \texttt{P2P/CUMEM} and vLLM's custom P2P \texttt{AllReduce}.
+
+We port a surgical 10-file kernel patch derived from \texttt{QuixiAI/open-gpu-kernel-modules} onto upstream NVIDIA Open GPU Kernel Modules \textbf{620.73.04} on Linux \textbf{7.3.6} with unmodified userspace libraries (\texttt{CUDA 13.0}, \texttt{NCCL 2.30.7}, \texttt{PyTorch 2.14.0}, \texttt{vLLM 0.34.0}) and an active Hyprland/Wayland desktop on GPU~1. Evaluated on a consumer \textbf{dual-RTX 3060 12\,GB (GA106)} workstation (Intel Core i7-7820X, ASUS TUF X299 MARK~1, 16\,GiB Resizable BAR on both GPUs, PCIe 3.0 x8 + x16 topology), BAR1 P2P flips \texttt{nvidia-smi topo -p2p} from \texttt{GNS} to \texttt{OK}, activates NCCL \texttt{P2P/CUMEM} and vLLM's \texttt{CUSTOM} \texttt{AllReduce}, raises unidirectional peer bandwidth from \textbf{4.06 to 6.59\,GB/s (1.62$\times$)}, increases bidirectional aggregate throughput from \textbf{4.02 to 5.80\,GB/s (1.44$\times$)}, reduces 64\,KiB NCCL \texttt{AllReduce} latency by \textbf{1.48$\times$} (51.3$\to$34.6\,$\mu$s), and improves end-to-end \texttt{Qwen/Qwen2.5-14B-Instruct-AWQ} (\texttt{TP=2}) serving throughput by \textbf{+4.7\%} (single-stream decode), \textbf{+11.7\%} (batch-8 decode), and \textbf{+7.5\%} (prefill-heavy).
+\end{abstract}
+
+\section{Introduction}
+Consumer GPUs such as the NVIDIA GeForce RTX 3060 12\,GB (\texttt{GA106}) offer compelling VRAM capacity per dollar for local LLM inference (24\,GB VRAM and 720\,GB/s aggregate memory bandwidth in a two-card setup). Serving models across two cards via Tensor Parallelism (TP) executes two blocking \texttt{AllReduce} collectives per transformer layer (96 collectives per token on a 48-layer 14B model).
+
+On consumer GeForce boards, NVIDIA's stock Linux driver rejects P2P initialization with \texttt{GNS} (\textit{GPU Not Supported}), forcing CUDA peer copies through double-hop host RAM staging, constraining NCCL to host shared-memory (\texttt{SHM}) transport, and causing vLLM to disable its custom P2P \texttt{AllReduce} kernels. Recent community work (\texttt{tinygrad}, \texttt{QuixiAI/open-gpu-kernel-modules}, \texttt{QuixiAI/nvdriver}) showed that NVIDIA's 610/620-series open kernel modules already contain an end-to-end, chip-independent \textbf{static BAR1 PCIe P2P} implementation gated purely by software SKU and chipset checks.
+
+Whereas prior public benchmarks targeted headless 8$\times$ RTX 3090 or 8$\times$ Tesla V100 servers over PCIe 4.0 x16, this paper presents a controlled, display-safe A/B study on an entry-level \textbf{dual-RTX 3060} desktop over asymmetric PCIe 3.0 x8/x16 links.
+
+\section{Kernel Patch Architecture}
+Rather than replacing the entire kernel stack with a clean-room driver (\texttt{nvdriver}, whose non-Volta and display-attached HALs remain unvalidated on physical silicon), we port the surgical QuixiAI BAR1-P2P unlock patch directly onto upstream \texttt{NVIDIA/open-gpu-kernel-modules} tag \textbf{620.73.04} (10 files, +75/$-$92 lines). This retains unmodified \texttt{nvidia-modeset}, \texttt{nvidia-drm}, \texttt{nvidia-uvm}, and userspace \texttt{nvidia-utils 620.73.04} while lifting four software gates:
+
+\begin{enumerate}
+  \item \textbf{Pre-Hopper HAL Routing} (\texttt{g\_kern\_bus\_nvoc.c}, \texttt{kern\_bus\_gp100.c}): Routes the default pre-Hopper \texttt{KernelBus} BAR1-P2P function pointers (covering Turing, Ampere \texttt{GA106}, and Ada) to the chip-independent \texttt{\_GH100} BAR1-P2P bodies and adds \texttt{\_PCIE\_BAR1} dispatch.
+  \item \textbf{SKU Gate Removal} (\texttt{kern\_bus\_gh100.c}, \texttt{kernel\_bif.c}): Removes the \texttt{PDB\_PROP\_KBUS\_SUPPORT\_BAR1\_P2P\_BY\_DEFAULT} SKU check and defaults \texttt{p2pOverride = 0x11} (read/write enabled; PCIe atomics off) with \texttt{pcieP2PType = BAR1}.
+  \item \textbf{Host Chipset/CPU Allowlist Removal} (\texttt{chipset\_pcie.c}, \texttt{p2p\_caps.c}): Enables BAR1 P2P read/write on all host CPUs rather than restricting to \texttt{RYZEN}, \texttt{XEON\_SPR}, or GPUs sharing a PCIe switch---essential for Intel Skylake-X X299.
+  \item \textbf{Resizable BAR Default} (\texttt{kernel-open/nvidia/nv-reg.h}): Sets \texttt{EnableResizableBar=1} by default so static full-VRAM BAR1 mappings auto-enable at probe.
+\end{enumerate}
+
+\section{Experimental Setup}
+Table~\ref{tab:hw} summarizes the testbed. Both RTX 3060s expose 16\,GiB Resizable BAR1 apertures via UEFI, and the IOMMU is disabled (\texttt{no iommu\_groups}). Because Omarchy Linux early-loads \texttt{nvidia*} in its Unified Kernel Image (UKI), the patched \texttt{.ko.zst} modules were installed into \texttt{/usr/lib/modules/7.3.6-10-omarchy/extramodules/} followed by \texttt{depmod -a} and \texttt{omarchy-boot-rebuild}. All benchmarks ran identically before and after reboot with \texttt{NCCL\_P2P\_LEVEL=SYS}.
+
+\begin{table}[t]
+\centering
+\caption{Hardware and Software Testbed Specification}
+\label{tab:hw}
+\small
+\begin{tabularx}{\columnwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Specification} \\
+\midrule
+Motherboard & ASUS TUF X299 MARK 1 (UEFI 2.70, SB off) \\
+CPU / RAM & Intel i7-7820X (8C/16T, 28 PCIe 3.0 lanes), 93\,GiB \\
+GPUs & 2$\times$ RTX 3060 12\,GB (\texttt{GA106}, \texttt{0x250410DE}) \\
+PCIe / BAR1 & GPU0: Gen3 x8 (16\,GiB BAR1); GPU1: Gen3 x16 (16\,GiB BAR1, Hyprland display) \\
+Topology & \texttt{NODE} (two CPU root complexes, IOMMU off) \\
+OS / Kernel & Omarchy Linux, kernel \texttt{7.3.6-10-omarchy} \\
+Driver & \texttt{open-gpu-kernel-modules 620.73.04} (stock vs.\ P2P) \\
+Stack & PyTorch \texttt{2.14.0+cu130}, NCCL \texttt{2.30.7}, vLLM \texttt{0.34.0} \\
+LLM & \texttt{Qwen/Qwen2.5-14B-Instruct-AWQ} (\texttt{TP=2}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Results}
+
+\subsection{Stack-Wide P2P Activation}
+After rebooting onto the patched modules, \texttt{EnableResizableBar} flipped from \texttt{0} to \texttt{1}, \texttt{nvidia-smi topo -p2p r/w} flipped from \texttt{GNS} to \texttt{OK}, \texttt{torch.cuda.can\_device\_access\_peer} returned \texttt{True} symmetrically, \texttt{NCCL\_DEBUG=INFO} confirmed \texttt{via P2P/CUMEM} on all channels, and vLLM switched from \texttt{['PYNCCL']} (custom allreduce disabled) to \texttt{['CUSTOM', 'PYNCCL']}.
+
+\subsection{Direct Peer Copy Bandwidth}
+As shown in Figure~\ref{fig:p2p}, unidirectional \texttt{0$\to$1} copy throughput rose from 4.06 to \textbf{6.59\,GB/s (1.62$\times$)} at 128--512\,MiB---reaching $\approx 95\%$ of the PCIe 3.0 x8 TLP payload ceiling ($\sim 6.9$\,GB/s). Reverse \texttt{1$\to$0} copies improved from 3.95 to \textbf{5.20\,GB/s (1.31$\times$)}, and simultaneous bidirectional transfers rose from 4.02 to \textbf{5.80\,GB/s (1.44$\times$)} aggregate.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_p2p_bandwidth.pdf}
+  \caption{Direct GPU-to-GPU peer copy performance (stock host-staged vs.\ patched BAR1 P2P). (a) Unidirectional throughput from 4\,KiB to 512\,MiB. (b) Peak 128\,MiB unidirectional and simultaneous bidirectional aggregate bandwidth.}
+  \label{fig:p2p}
+\end{figure*}
+
+\subsection{NCCL FP16 \texttt{AllReduce} Performance}
+Figure~\ref{fig:nccl} and Table~\ref{tab:nccl} report the NCCL 2.30.7 FP16 \texttt{AllReduce} sweep. While 8--16\,KiB transfers remain launch-overhead bound ($\sim 35$--41\,$\mu$s), payloads from 64\,KiB to 256\,MiB achieve \textbf{1.22$\times$--1.48$\times$} speedup, peaking at \textbf{1.48$\times$} lower latency at 64\,KiB (51.3$\to$34.6\,$\mu$s) and \textbf{5.01\,GB/s} BusBW at 256\,MiB (vs.\ 4.11\,GB/s on SHM).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_nccl_allreduce.pdf}
+  \caption{NCCL 2.30.7 FP16 \texttt{AllReduce} with \texttt{NCCL\_P2P\_LEVEL=SYS}. (a) Bus bandwidth across 8\,KiB--256\,MiB. (b) Latency across decode-to-prefill message sizes (log scale).}
+  \label{fig:nccl}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{NCCL 2.30.7 FP16 \texttt{AllReduce} (\texttt{NCCL\_P2P\_LEVEL=SYS})}
+\label{tab:nccl}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+\textbf{Size} & \textbf{Stock ($\mu$s)} & \textbf{P2P ($\mu$s)} & \textbf{Stock GB/s} & \textbf{P2P GB/s} & \textbf{Gain} \\
+\midrule
+8\,KiB   & 34.7    & 35.1    & 0.24 & 0.23 & 0.99$\times$ \\
+16\,KiB  & 38.6    & 41.3    & 0.42 & 0.40 & 0.93$\times$ \\
+64\,KiB  & 51.3    & \textbf{34.6} & 1.28 & \textbf{1.90} & \textbf{1.48$\times$} \\
+256\,KiB & 102.1   & \textbf{76.1} & 2.57 & \textbf{3.45} & \textbf{1.34$\times$} \\
+1\,MiB   & 310.9   & \textbf{224.7} & 3.37 & \textbf{4.67} & \textbf{1.38$\times$} \\
+4\,MiB   & 1095.4  & \textbf{876.2} & 3.83 & \textbf{4.79} & \textbf{1.25$\times$} \\
+16\,MiB  & 4224.3  & \textbf{3418.3} & 3.97 & \textbf{4.91} & \textbf{1.24$\times$} \\
+64\,MiB  & 16735.3 & \textbf{13576.5} & 4.01 & \textbf{4.94} & \textbf{1.23$\times$} \\
+256\,MiB & 65375.0 & \textbf{53587.0} & 4.11 & \textbf{5.01} & \textbf{1.22$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{End-to-End vLLM \texttt{TP=2} Serving}
+Figure~\ref{fig:vllm} and Table~\ref{tab:vllm} present deterministic vLLM v0.34.0 throughput on \texttt{Qwen/Qwen2.5-14B-Instruct-AWQ}. Single-stream decode (\texttt{c=1}) improved from 59.70 to \textbf{62.50\,tok/s (+4.7\%)} despite 10\,KiB per-layer payloads, driven by vLLM activating its direct-BAR1 \texttt{CUSTOM} \texttt{AllReduce} kernel ($\approx 8.1\,\mu$s saved per collective across 24,576 collectives). Batch-8 decode (\texttt{c=8}, 80\,KiB per \texttt{AllReduce}) landed squarely in the 64--256\,KiB P2P sweet spot, gaining \textbf{+11.7\%} (321.85$\to$359.44\,tok/s output). Prefill-heavy serving (\texttt{c=4}, 2,048-token prompts) improved by \textbf{+7.5\%} (3,136.8$\to$3,372.2 total tok/s).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_vllm_tp2.pdf}
+  \caption{End-to-end vLLM v0.34.0 \texttt{TP=2} throughput on \texttt{Qwen/Qwen2.5-14B-Instruct-AWQ} comparing stock driver (\texttt{PYNCCL} SHM) against patched BAR1 P2P (\texttt{CUSTOM} + \texttt{P2P/CUMEM}).}
+  \label{fig:vllm}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{vLLM v0.34.0 \texttt{TP=2} Serving (\texttt{Qwen2.5-14B-Instruct-AWQ})}
+\label{tab:vllm}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Workload} & \textbf{Stock} & \textbf{P2P} & \textbf{Metric} & \textbf{Gain} \\
+\midrule
+\texttt{c1\_p512\_g256} (r1) & 59.65 & \textbf{62.52} & out tok/s & \textbf{+4.8\%} \\
+\texttt{c1\_p512\_g256} (r2) & 59.76 & \textbf{62.49} & out tok/s & \textbf{+4.6\%} \\
+\texttt{c8\_p512\_g256}      & 321.85 & \textbf{359.44} & out tok/s & \textbf{+11.7\%} \\
+\texttt{c4\_p2048\_g64}      & 3136.8 & \textbf{3372.2} & tot tok/s & \textbf{+7.5\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Limitations}
+Two platform constraints bound absolute throughput on our workstation: (1) the i7-7820X's 28-lane PCIe 3.0 budget caps GPU~0 at x8 ($\sim 6.9$\,GB/s payload ceiling), creating asymmetry between x8$\to$x16 writes (6.59\,GB/s) and x16$\to$x8 writes (5.20\,GB/s); and (2) cross-root-complex traffic (\texttt{0000:16}$\leftrightarrow$\texttt{0000:64}) traverses Skylake-X IIO mesh arbitration, capping bidirectional aggregate throughput at 5.80\,GB/s. On 4--8 GPU PCIe 4.0 x16 systems, where host RAM staging collapses under multi-GPU contention while BAR1 P2P scales to 23--26\,GB/s per link, speedups expand to 36\%--58\%. Our experiment thus characterizes the conservative lower bound: even a two-GPU PCIe 3.0 x8 consumer desktop running an active Wayland compositor achieves measurable, repeatable \texttt{TP=2} serving gains (+4.7\% to +11.7\%) purely from lifting NVIDIA's artificial software P2P lock.
+
+\section{Conclusion}
+A 10-file patch to NVIDIA Open GPU Kernel Modules \texttt{620.73.04} cleanly unlocks full-VRAM BAR1 PCIe P2P on consumer dual-RTX 3060 hardware without compromising Wayland desktop stability or userspace compatibility. Unlocking BAR1 P2P saturates the PCIe 3.0 x8 link (6.59\,GB/s, 1.62$\times$), activates NCCL \texttt{P2P/CUMEM} and vLLM's \texttt{CUSTOM} \texttt{AllReduce}, cuts 64\,KiB collective latency by 1.48$\times$, and delivers up to +11.7\% higher \texttt{TP=2} LLM throughput.
+
+\begin{thebibliography}{9}
+\bibitem{nvidia_open} NVIDIA Corporation, \textit{open-gpu-kernel-modules (tag 620.73.04)}, GitHub, 2026. \url{https://github.com/NVIDIA/open-gpu-kernel-modules}
+\bibitem{quixiai_p2p} QuixiAI / E.~Hartford, \textit{open-gpu-kernel-modules: P2P for GeForce}, GitHub, 2026. \url{https://github.com/QuixiAI/open-gpu-kernel-modules}
+\bibitem{nvdriver} QuixiAI, \textit{nvdriver: Clean-Room Rust Linux Kernel Driver for NVIDIA GPUs}, GitHub, 2026. \url{https://github.com/QuixiAI/nvdriver}
+\bibitem{tinygrad} tinygrad, \textit{open-gpu-kernel-modules (Consumer P2P)}, GitHub. \url{https://github.com/tinygrad/open-gpu-kernel-modules}
+\bibitem{swarogan} Swarogan, \textit{Consumer RTX P2P and Tensor Parallelism}, X, Nov.~30, 2026. \url{https://x.com/swarogan/status/2127485909033472503}
+\end{thebibliography}
+
+\end{document}

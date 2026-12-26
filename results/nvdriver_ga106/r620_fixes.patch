@@ -1,0 +1,54 @@
+diff --git i/src/nvidia/src/rmapi/node.rs w/src/nvidia/src/rmapi/node.rs
+index 800c49f..497c1b0 100644
+--- i/src/nvidia/src/rmapi/node.rs
++++ w/src/nvidia/src/rmapi/node.rs
+@@ -748,7 +748,8 @@ impl<const C: usize, const R: usize, A: RmAlloc> ControlNode<C, R, A> {
+                         // the table size is already 376 and nothing is translated.
+                         let len = if len as usize == r620_translate::SIZE_580_CHANNEL_ALLOC
+                             && r620_translate::is_channel_alloc_class(class)
+-                            && self.userspace_from_r620_for(file_owner, caller.owner)
++                            && (self.userspace_from_r620_for(file_owner, caller.owner)
++                                || self.negotiated_major(file_owner).is_some_and(|m| m >= 620))
+                             && self.alloc_parent_is_gsp(top)
+                         {
+                             r620_translate::SIZE_620_CHANNEL_ALLOC as u32
+diff --git i/src/nvidia/src/uvm/ioctl.rs w/src/nvidia/src/uvm/ioctl.rs
+index 82add60..ee1af5b 100644
+--- i/src/nvidia/src/uvm/ioctl.rs
++++ w/src/nvidia/src/uvm/ioctl.rs
+@@ -161,7 +161,7 @@ pub const ROUTES: [Route; 45] = [
+         true,
+     ),
+     route(0x4a, "UVM_MAP_EXTERNAL_SPARSE", 0x28, 0x20, true, false),
+-    route(0x22, "UVM_FREE", 0x18, 0x10, true, false),
++    route(0x22, "UVM_FREE", 0x10, 0x08, true, false),
+     route(0x50, "UVM_DISCARD", 0x20, 0x18, true, false),
+     route(
+         0x28,
+diff --git i/src/nvidia/src/uvm/va_space.rs w/src/nvidia/src/uvm/va_space.rs
+index 2af715c..4a67915 100644
+--- i/src/nvidia/src/uvm/va_space.rs
++++ w/src/nvidia/src/uvm/va_space.rs
+@@ -1555,8 +1555,8 @@ impl<const R: usize, const C: usize> VaSpace<R, C> {
+     }
+ 
+     fn free(&mut self, backend: &mut impl Backend, block: &[u8]) -> Result<NvStatus, Unavailable> {
+-        let (base, length) = (get64(block, 0), get64(block, 8));
+-        if range_invalid(base, length, PAGE_SIZE_4K) {
++        let base = get64(block, 0);
++        if (base & (PAGE_SIZE_4K - 1)) != 0 {
+             return Ok(status::INVALID_ADDRESS);
+         }
+         let Some(index) = self.find(base) else {
+@@ -1565,9 +1565,10 @@ impl<const R: usize, const C: usize> VaSpace<R, C> {
+         let Some(range) = self.ranges[index] else {
+             return Ok(status::INVALID_ADDRESS);
+         };
+-        if range.start != base || range.end != base + length - 1 {
++        if range.start != base {
+             return Ok(status::INVALID_ADDRESS);
+         }
++        let length = range.end - range.start + 1;
+         match range.kind {
+             RangeKind::External => {
+                 for gpu in 0..MAX_GPUS as u8 {

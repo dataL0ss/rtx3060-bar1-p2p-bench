@@ -1,0 +1,62 @@
+{
+  "hardware": "3x NVIDIA GeForce RTX 3060 12 GB LHR (GA106, x16/x16/x8), i9-7900X, 125 GiB DDR4",
+  "driver": "NVIDIA Open 620.85.02 (BAR1-P2P 3x3 OK) + Zagitta/gpu-unlock 2.0.0 (ss0=0x88888888, ss1=0x8)",
+  "kernel": "7.3.6-17-omarchy",
+  "metrics": {
+    "bf16_acc32_3x_tflops": {
+      "before": 79.64,
+      "after": 144.86,
+      "pct": 81.9
+    },
+    "fp16_acc32_3x_tflops": {
+      "before": 80.01,
+      "after": 133.8,
+      "pct": 67.2
+    },
+    "tf32_3x_tflops": {
+      "before": 38.94,
+      "after": 68.56,
+      "pct": 76.1
+    },
+    "sdpa_bf16_3x_tflops": {
+      "before": 72.69,
+      "after": 112.36,
+      "pct": 54.6
+    },
+    "bar1_p2p_01_gbs": {
+      "before": 10.25,
+      "after": 10.25,
+      "pct": 0.0
+    },
+    "nccl_01_256m_busbw_gbs": {
+      "before": 9.46,
+      "after": 9.48,
+      "pct": 0.2
+    },
+    "qwen4_prefill_4k_tps": {
+      "before": 3924.7,
+      "after": 5387.7,
+      "pct": 37.3
+    },
+    "qwen4_prefill_16k_tps": {
+      "before": 4458.9,
+      "after": 6135.8,
+      "pct": 37.6
+    },
+    "qwen4_prefill_32k_tps": {
+      "before": 4506.5,
+      "after": 6212.6,
+      "pct": 37.9
+    },
+    "qwen4_prefill_58k_tps": {
+      "before": 4505.4,
+      "after": 6201.5,
+      "pct": 37.6
+    },
+    "qwen4_decode_c1_med_tps": {
+      "before": 155.38,
+      "after": 150.06,
+      "pct": -3.4
+    }
+  }
+}

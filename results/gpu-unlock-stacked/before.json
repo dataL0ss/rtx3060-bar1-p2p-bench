@@ -1,0 +1,333 @@
+{
+  "phase": "before",
+  "timestamp": "2026-12-18T19:43:01-0600",
+  "kernel": "7.3.6-17-omarchy",
+  "driver": "620.85.02",
+  "gemm": {
+    "bf16_acc32": {
+      "per_gpu": {
+        "0": 26.99,
+        "1": 27.43,
+        "2": 25.13
+      },
+      "simul_per_gpu": {
+        "0": 26.98,
+        "1": 27.43,
+        "2": 25.23
+      },
+      "agg_tflops": 79.64
+    },
+    "fp16_acc32": {
+      "per_gpu": {
+        "0": 26.97,
+        "1": 27.31,
+        "2": 25.76
+      },
+      "simul_per_gpu": {
+        "0": 26.97,
+        "1": 27.28,
+        "2": 25.76
+      },
+      "agg_tflops": 80.01
+    },
+    "tf32": {
+      "per_gpu": {
+        "0": 13.4,
+        "1": 13.61,
+        "2": 11.6
+      },
+      "simul_per_gpu": {
+        "0": 13.42,
+        "1": 13.6,
+        "2": 11.93
+      },
+      "agg_tflops": 38.94
+    },
+    "fp16_acc16": {
+      "per_gpu": {
+        "0": 26.8,
+        "1": 27.12,
+        "2": 22.97
+      },
+      "simul_per_gpu": {
+        "0": 26.79,
+        "1": 27.1,
+        "2": 24.35
+      },
+      "agg_tflops": 78.25
+    }
+  },
+  "sdpa": {
+    "per_gpu": {
+      "0": 24.86,
+      "1": 25.16,
+      "2": 22.72
+    },
+    "simul_per_gpu": {
+      "0": 24.85,
+      "1": 25.16,
+      "2": 22.68
+    },
+    "agg_tflops": 72.69
+  },
+  "p2p": {
+    "uni_01_gbs": 10.25,
+    "bidir_01_gbs": null,
+    "matrix_128m": {
+      "0->1": 10.24,
+      "0->2": 5.16,
+      "1->0": 10.24,
+      "1->2": 5.17,
+      "2->0": 6.58,
+      "2->1": 6.58
+    },
+    "raw": {
+      "gpu0": "NVIDIA GeForce RTX 3060",
+      "gpu1": "NVIDIA GeForce RTX 3060",
+      "can_access_peer_0_1": true,
+      "can_access_peer_1_0": true,
+      "topo_p2p_r": "\u001b[4mGPU0\tGPU1\tGPU2\t\u001b[0m\n GPU0\tX\tOK\tOK\t\n GPU1\tOK\tX\tOK\t\n GPU2\tOK\tOK\tX\t\n\nLegend:\n\n  X    = Self\n  OK   = Status Ok\n  CNS  = Chipset not supported\n  GNS  = GPU not supported\n  TNS  = Topology not supported\n  NS   = Not supported\n  DR   = Disabled by regkey\n  U    = Unknown",
+      "unidir_0_to_1": [
+        {
+          "bytes": 4096,
+          "latency_us": 15.580159425735474,
+          "gbps": 0.26289846516167115
+        },
+        {
+          "bytes": 65536,
+          "latency_us": 22.257120609283447,
+          "gbps": 2.9444958829339734
+        },
+        {
+          "bytes": 1048576,
+          "latency_us": 116.33631706237793,
+          "gbps": 9.013316103498171
+        },
+        {
+          "bytes": 16777216,
+          "latency_us": 1649.6499633789062,
+          "gbps": 10.170167230893005
+        },
+        {
+          "bytes": 134217728,
+          "latency_us": 13107.998046875,
+          "gbps": 10.23937656383753
+        },
+        {
+          "bytes": 536870912,
+          "latency_us": 52388.592529296875,
+          "gbps": 10.247859048699768
+        }
+      ],
+      "unidir_1_to_0": [
+        {
+          "bytes": 4096,
+          "latency_us": 11.729120016098022,
+          "gbps": 0.3492163090136607
+        },
+        {
+          "bytes": 65536,
+          "latency_us": 21.995999813079834,
+          "gbps": 2.9794508345571664
+        },
+        {
+          "bytes": 1048576,
+          "latency_us": 117.24096298217773,
+          "gbps": 8.943768230216586
+        },
+        {
+          "bytes": 16777216,
+          "latency_us": 1649.5143127441406,
+          "gbps": 10.17100359201451
+        },
+        {
+          "bytes": 134217728,
+          "latency_us": 13110.906982421875,
+          "gbps": 10.237104738821587
+        },
+        {
+          "bytes": 536870912,
+          "latency_us": 52386.285400390625,
+          "gbps": 10.248310371630142
+        }
+      ],
+      "bidir": [
+        {
+          "bytes_each_way": 16777216,
+          "latency_us": 3295.6710333261676,
+          "agg_gbps": 10.181365694783883
+        },
+        {
+          "bytes_each_way": 134217728,
+          "latency_us": 26229.203533330292,
+          "agg_gbps": 10.234220633458824
+        },
+        {
+          "bytes_each_way": 268435456,
+          "latency_us": 52435.65939999826,
+          "agg_gbps": 10.238660448694915
+        }
+      ]
+    }
+  },
+  "nccl": {
+    "gpu01_busbw": 9.46,
+    "raw_01": {
+      "nccl_version": [
+        2,
+        30,
+        7
+      ],
+      "nccl_p2p_level": "SYS",
+      "results": [
+        {
+          "bytes": 8192,
+          "latency_us": 34.36143499584432,
+          "alg_bw_gbps": 0.23840680696224537,
+          "bus_bw_gbps": 0.23840680696224537
+        },
+        {
+          "bytes": 16384,
+          "latency_us": 35.79059000003326,
+          "alg_bw_gbps": 0.4577739567854225,
+          "bus_bw_gbps": 0.4577739567854225
+        },
+        {
+          "bytes": 65536,
+          "latency_us": 40.60110499722214,
+          "alg_bw_gbps": 1.6141432604970694,
+          "bus_bw_gbps": 1.6141432604970694
+        },
+        {
+          "bytes": 262144,
+          "latency_us": 49.33987500407966,
+          "alg_bw_gbps": 5.313025214967096,
+          "bus_bw_gbps": 5.313025214967096
+        },
+        {
+          "bytes": 1048576,
+          "latency_us": 131.0086999978921,
+          "alg_bw_gbps": 8.003865392274491,
+          "bus_bw_gbps": 8.003865392274491
+        },
+        {
+          "bytes": 4194304,
+          "latency_us": 480.4551124948375,
+          "alg_bw_gbps": 8.729856111261732,
+          "bus_bw_gbps": 8.729856111261732
+        },
+        {
+          "bytes": 16777216,
+          "latency_us": 1851.7861249961243,
+          "alg_bw_gbps": 9.060018202715021,
+          "bus_bw_gbps": 9.060018202715021
+        },
+        {
+          "bytes": 67108864,
+          "latency_us": 7258.5351999805425,
+          "alg_bw_gbps": 9.245510581829224,
+          "bus_bw_gbps": 9.245510581829224
+        },
+        {
+          "bytes": 268435456,
+          "latency_us": 28361.328400023922,
+          "alg_bw_gbps": 9.464840723037979,
+          "bus_bw_gbps": 9.464840723037979
+        }
+      ]
+    },
+    "gpu012_busbw": 0,
+    "raw_012": {
+      "nccl_version": [
+        2,
+        30,
+        7
+      ],
+      "nccl_p2p_level": "SYS",
+      "results": [
+        {
+          "bytes": 8192,
+          "latency_us": 35.02974499951961,
+          "alg_bw_gbps": 0.23385839663155825,
+          "bus_bw_gbps": 0.23385839663155825
+        },
+        {
+          "bytes": 16384,
+          "latency_us": 46.28075000255194,
+          "alg_bw_gbps": 0.3540132776391173,
+          "bus_bw_gbps": 0.3540132776391173
+        },
+        {
+          "bytes": 65536,
+          "latency_us": 34.99088999888045,
+          "alg_bw_gbps": 1.8729446436514434,
+          "bus_bw_gbps": 1.8729446436514434
+        },
+        {
+          "bytes": 262144,
+          "latency_us": 49.75906500021665,
+          "alg_bw_gbps": 5.268266194287587,
+          "bus_bw_gbps": 5.268266194287587
+        },
+        {
+          "bytes": 1048576,
+          "latency_us": 186.57352500213165,
+          "alg_bw_gbps": 5.6201757456639125,
+          "bus_bw_gbps": 5.6201757456639125
+        },
+        {
+          "bytes": 4194304,
+          "latency_us": 481.61484999127424,
+          "alg_bw_gbps": 8.708834455739874,
+          "bus_bw_gbps": 8.708834455739874
+        },
+        {
+          "bytes": 16777216,
+          "latency_us": 1861.382637503084,
+          "alg_bw_gbps": 9.013308527743375,
+          "bus_bw_gbps": 9.013308527743375
+        },
+        {
+          "bytes": 67108864,
+          "latency_us": 7345.835600026476,
+          "alg_bw_gbps": 9.135633800429474,
+          "bus_bw_gbps": 9.135633800429474
+        },
+        {
+          "bytes": 268435456,
+          "latency_us": 28826.3372000074,
+          "alg_bw_gbps": 9.312159714829502,
+          "bus_bw_gbps": 9.312159714829502
+        }
+      ]
+    }
+  },
+  "vllm": {
+    "startup_s": 56.0,
+    "prefill_4k_tokens": 4734,
+    "prefill_4k_s": 1.21,
+    "prefill_4k_tps": 3924.7,
+    "prefill_16k_tokens": 19678,
+    "prefill_16k_s": 4.41,
+    "prefill_16k_tps": 4458.9,
+    "prefill_32k_tokens": 39436,
+    "prefill_32k_s": 8.75,
+    "prefill_32k_tps": 4506.5,
+    "prefill_58k_tokens": 72277,
+    "prefill_58k_s": 16.04,
+    "prefill_58k_tps": 4505.4,
+    "decode_c1_all": {
+      "python": 168.0,
+      "bash": 153.91,
+      "json": 191.65,
+      "systems": 137.54,
+      "math": 156.85,
+      "prose": 103.23
+    },
+    "decode_c1_med": 155.38,
+    "prefill_4k_cached": 0,
+    "prefill_16k_cached": 0,
+    "prefill_32k_cached": 0,
+    "prefill_58k_cached": 0
+  }
+}
